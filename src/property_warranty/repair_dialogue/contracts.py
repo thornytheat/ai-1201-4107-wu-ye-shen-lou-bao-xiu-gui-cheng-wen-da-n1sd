@@ -24,6 +24,7 @@ class RepairIncidentScopeQuery:
     followup: bool = False
     write_warranty_reply: str | None = None
     clause_constraints: dict[str, float] = field(default_factory=dict)
+    reused_clues: dict | None = None
 
 
 @dataclass

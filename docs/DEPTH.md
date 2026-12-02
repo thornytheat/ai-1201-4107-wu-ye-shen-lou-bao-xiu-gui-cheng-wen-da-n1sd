@@ -14,7 +14,7 @@
 | M4 楼栋可见性 | 楼栋可见性 | `/api/warranty/answer` | `src/property_warranty/building_permissions/contracts.py` `src/property_warranty/building_permissions/conditions.py` `src/property_warranty/building_permissions/service.py` | `tests/test_building_permissions.py` |
 | M5 生效证据提取 | 生效证据提取 | `/api/warranty/answer` | `src/property_warranty/warranty_evidence/contracts.py` `src/property_warranty/warranty_evidence/observations.py` `src/property_warranty/warranty_evidence/service.py` | `tests/test_warranty_evidence.py` |
 | M6 证据优选 | 证据优选 | `/api/warranty/answer` | `src/property_warranty/clause_selection/contracts.py` `src/property_warranty/clause_selection/selection.py` `src/property_warranty/clause_selection/service.py` | `tests/test_clause_selection.py` |
-| M7 保修回复 | 保修回复 | `/api/warranty/answer` | `src/property_warranty/warranty_reply/contracts.py` `src/property_warranty/warranty_reply/receipt.py` `src/property_warranty/warranty_reply/service.py` | `tests/test_warranty_reply.py` |
+| M7 保修回复 | 保修回复 | `/api/warranty/answer` | `src/property_warranty/warranty_reply/contracts.py` `src/property_warranty/warranty_reply/receipt.py` `src/property_warranty/warranty_reply/reissue.py` `src/property_warranty/warranty_reply/service.py` | `tests/test_warranty_reply.py` `tests/test_followup_clues.py` |
 
 ## 边界条件与证据
 
@@ -27,3 +27,6 @@
 | TRAP-42 | 观察数据发生在请求以后 | 未来记录抬高线上值 | 观测和接收时间同时对齐 | `src/property_warranty/warranty_evidence/observations.py` | `tests/test_warranty_evidence.py::TestOperationalSignals::test_invalid_source_clock_is_excluded` |
 | TRAP-32 | 无效排序数值 | NaN 破坏顺序和 JSON | 在排序前拦截非有限值 | `src/property_warranty/clause_selection/selection.py` | `tests/test_clause_selection.py::TestLiveSelection::test_irrelevant_numeric_outlier_does_not_propagate` |
 | TRAP-19 | 异常发布中的业务前置条件 | 按正常流程继续下发项目 | 输出领域兜底或对应经核验的备用估算 | `src/property_warranty/warranty_reply/receipt.py` | `tests/test_warranty_reply.py::TestIssuedResult::test_malformed_input_yields_an_auditable_fallback` |
+| TRAP-18 | 答复发送失败后规程已换版 | 同请求重试被 409 挡住或重算出新答复 | 同请求体换版后重发原回执，仅按当前版重验引文 | `src/property_warranty/warranty_register/service.py` `src/property_warranty/warranty_reply/reissue.py` | `tests/test_warranty_reply.py::TestIssuedResult::test_same_request_retry_recovers_original_answer_after_unrelated_amendment` |
+| TRAP-17 | 楼栋授权在重试前收回 | 库存原引文随重试再次外泄 | 重发前按当前授权逐条过滤，失效引文只入审计 | `src/property_warranty/warranty_reply/reissue.py` | `tests/test_warranty_reply.py::TestIssuedResult::test_retry_filters_citations_whose_building_authorization_was_revoked` |
+| TRAP-16 | 入户范围条款换版 | 整条追问上下文作废，住户被要求重报漏点 | 引文逐条降级，沿用仍有效线索的 focus 继续检索 | `src/property_warranty/portal.py` | `tests/test_followup_clues.py::TestFollowupClueReuse::test_reissued_entry_clause_keeps_remaining_clues_alive` |

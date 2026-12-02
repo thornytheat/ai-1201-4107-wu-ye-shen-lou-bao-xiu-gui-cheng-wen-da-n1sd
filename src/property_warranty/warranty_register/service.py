@@ -82,7 +82,7 @@ class WarrantyProvisionRegister:
                 raise Rejected('invalid-rollback', 'A revision can only be restored from an earlier publication')
             return branch_clause_release(store, clause_head, clause_requested, command, clause_token, {'rollback_from': clause_head}, load_clause_policy(store, clause_requested))
 
-    def decide(self, repair_incident_scope, clause_request_body, evaluate_clause):
+    def decide(self, repair_incident_scope, clause_request_body, evaluate_clause, reissue_clause=None):
         clause_payload = clause_fingerprint(clause_request_body)
         reader = repair_incident_scope.actor.owner_key
         with self.chain.open_clause_transaction(append=True) as store:
@@ -93,9 +93,19 @@ class WarrantyProvisionRegister:
             former = store.execute('SELECT principal,content,evaluated_head,statement FROM issued WHERE request=?',
                                    (repair_incident_scope.clause_token,)).fetchone()
             if former is not None:
-                if former[:3] != (reader, clause_payload, clause_head):
-                    raise Rejected('decision-id-in-use', 'The prior decision has different inputs or a different head', 409)
-                return decode(former[3])
+                stored_principal, stored_payload, stored_head, stored_statement = former
+                if stored_principal != reader or stored_payload != clause_payload:
+                    # A request id is a commitment to one decision for one input.
+                    raise Rejected('decision-id-in-use', 'The prior decision has different inputs', 409)
+                statement = decode(stored_statement)
+                if stored_head == clause_head:
+                    # Pure transport retry: the formal answer is frozen, hand it back verbatim.
+                    return statement
+                if reissue_clause is None:
+                    raise Rejected('decision-id-in-use', 'The prior decision evaluated a different publication', 409)
+                # Same request, newer head (e.g. an unrelated rule amendment): recover the original
+                # formal answer, then re-project it against the current edition and authorization.
+                return reissue_clause(statement, load_clause_release(store, clause_head, clause_head))
             parent = None
             if repair_incident_scope.previous is not None:
                 previous = store.execute('SELECT statement FROM issued WHERE request=? AND principal=?',
